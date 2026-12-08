@@ -1,4 +1,4 @@
-import type { FeedQuery } from "./types";
+import type { FeedQuery, FeedSort, FeedView } from "./types";
 
 const SEARCH_LANGS = new Set([
   "ar", "eu", "bn", "bg", "ca", "zh-hans", "zh-hant", "hr", "cs", "da", "nl", "en", "en-gb",
@@ -22,6 +22,10 @@ const COUNTRIES = new Set([
 
 const SAFESEARCH = new Set(["off", "moderate", "strict"]);
 const RELATIVE_FRESHNESS = new Set(["pd", "pw", "pm", "py"]);
+const BRAVE_COUNT_MAX = 50;
+const FEED_COUNT_MAX = 100;
+
+export const DEFAULT_FEED_SORT: FeedSort = "newest";
 
 export interface FeedDefaults {
   q: string;
@@ -58,7 +62,7 @@ export function defaultsFromEnv(env: EnvDefaults): FeedDefaults {
 export function parseFeedQuery(
   params: URLSearchParams,
   defaults: FeedDefaults,
-): { ok: true; query: FeedQuery } | { ok: false; errors: string[] } {
+): { ok: true; query: FeedQuery; view: FeedView } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   const q = normalizeQuery(pickAlias(params, ["q", "query", "keywords"], "关键词", errors) ?? defaults.q);
   const searchLang = normalizeSearchLang(
@@ -69,8 +73,10 @@ export function parseFeedQuery(
   const safesearch = (pickAlias(params, ["safesearch"], "安全搜索", errors) ?? defaults.safesearch)
     .trim()
     .toLowerCase();
-  const countRaw = (pickAlias(params, ["count"], "条数", errors) ?? defaults.count).trim();
+  const braveCountRaw = defaults.count.trim();
+  const viewCountRaw = (pickAlias(params, ["count", "limit"], "条数", errors) ?? defaults.count).trim();
   const freshnessRaw = (pickAlias(params, ["freshness"], "新鲜度", errors) ?? defaults.freshness).trim();
+  const sort = normalizeSort(pickAlias(params, ["sort", "order"], "排序", errors));
 
   if (!q) errors.push("关键词不能为空");
   if (q.length > 400) errors.push("关键词最长 400 个字符");
@@ -79,16 +85,17 @@ export function parseFeedQuery(
   if (!UI_LANGS.has(uiLang)) errors.push(`不支持的界面语言：${uiLang}`);
   if (!COUNTRIES.has(country)) errors.push(`不支持的国家或地区：${country}`);
   if (!SAFESEARCH.has(safesearch)) errors.push(`不支持的安全搜索级别：${safesearch}`);
+  if (!sort) errors.push("sort 只能是 relevance、newest 或 oldest");
 
-  const count = Number(countRaw);
-  if (!/^\d+$/.test(countRaw) || count < 1 || count > 50) {
-    errors.push("count 必须是 1 到 50 的整数");
-  }
+  const braveCount = parseCount(braveCountRaw, BRAVE_COUNT_MAX);
+  const viewCount = parseCount(viewCountRaw, FEED_COUNT_MAX);
+  if (braveCount === null) errors.push("默认 count 必须是 1 到 50 的整数");
+  if (viewCount === null) errors.push("count 必须是 1 到 100 的整数");
 
   const freshness = normalizeFreshness(freshnessRaw);
   if (!freshness) errors.push("freshness 只能是 pd、pw、pm、py，或 YYYY-MM-DDtoYYYY-MM-DD");
 
-  if (errors.length > 0 || !freshness || !isSafesearch(safesearch)) {
+  if (errors.length > 0 || !freshness || !isSafesearch(safesearch) || braveCount === null || viewCount === null || !sort) {
     return { ok: false, errors };
   }
 
@@ -100,8 +107,12 @@ export function parseFeedQuery(
       uiLang,
       country,
       safesearch,
-      count,
+      count: braveCount,
       freshness,
+    },
+    view: {
+      sort,
+      count: viewCount,
     },
   };
 }
@@ -123,6 +134,32 @@ function pickAlias(
   }
   const selected = present[0]?.value;
   return selected ? selected : undefined;
+}
+
+function parseCount(value: string, max: number): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const count = Number(value);
+  if (count < 1 || count > max) return null;
+  return count;
+}
+
+function normalizeSort(value: string | undefined): FeedSort | null {
+  if (value === undefined) return DEFAULT_FEED_SORT;
+  switch (value.trim().toLowerCase()) {
+    case "relevance":
+    case "brave":
+      return "relevance";
+    case "newest":
+    case "date":
+    case "published":
+    case "desc":
+      return "newest";
+    case "oldest":
+    case "asc":
+      return "oldest";
+    default:
+      return null;
+  }
 }
 
 function normalizeQuery(value: string): string {

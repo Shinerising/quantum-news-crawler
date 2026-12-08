@@ -1,3 +1,4 @@
+import { resolveImageUrl } from "./image-url";
 import type { FeedSnapshot, NewsItem } from "./types";
 
 export function renderRss(
@@ -40,7 +41,8 @@ function renderItem(item: NewsItem): string {
     element("link", item.url),
     `<guid isPermaLink="true">${xmlEscape(item.url)}</guid>`,
   ];
-  const description = renderDescription(item.summary, item.thumbnail);
+  const thumbnail = item.thumbnail ? resolveImageUrl(item.thumbnail) : null;
+  const description = renderDescription(item.summary, thumbnail);
   if (description) lines.push(element("description", description));
   if (item.publishedAt) {
     const pubDate = toRfc822(item.publishedAt);
@@ -49,8 +51,8 @@ function renderItem(item: NewsItem): string {
   const source = renderSource(item);
   if (source) lines.push(source);
   if (item.breaking) lines.push(element("category", "breaking"));
-  if (item.thumbnail) {
-    const url = xmlEscape(item.thumbnail);
+  if (thumbnail) {
+    const url = xmlEscape(thumbnail);
     lines.push(`<media:thumbnail url="${url}"/>`);
     lines.push(`<media:content url="${url}" medium="image"/>`);
   }

@@ -1,3 +1,5 @@
+export type FeedSort = "relevance" | "newest" | "oldest";
+
 export interface FeedQuery {
   q: string;
   searchLang: string;
@@ -8,6 +10,11 @@ export interface FeedQuery {
   freshness: string;
 }
 
+export interface FeedView {
+  sort: FeedSort;
+  count: number;
+}
+
 export interface NewsItem {
   title: string;
   url: string;
@@ -16,6 +23,8 @@ export interface NewsItem {
   publishedAt: string | null;
   source: string | null;
   breaking: boolean;
+  firstSeenAt?: string;
+  rank?: number | null;
 }
 
 export interface FeedSnapshot {

@@ -26,7 +26,7 @@ export function testBindings(kv: KvStore, apiKey = "test-key"): CloudflareBindin
     DEFAULT_FRESHNESS: "pw",
     DEFAULT_COUNT: "20",
     DEFAULT_SAFESEARCH: "strict",
-  } as CloudflareBindings;
+  } as unknown as CloudflareBindings;
 }
 
 export function testContext(): ExecutionContext {

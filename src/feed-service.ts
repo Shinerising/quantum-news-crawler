@@ -1,5 +1,6 @@
 import { BraveSearchError, searchBraveNews } from "./brave";
 import { BRAVE_INTERVAL_MS } from "./limits";
+import { mergeNewsItems } from "./news-cache";
 import {
   hashFeedQuery,
   readMostRecentQuery,
@@ -77,12 +78,15 @@ export async function getOrRefreshFeed(input: {
 
   try {
     const items = await searchBraveNews(input.apiKey, input.query, input.fetchImpl);
+    const seenAt = new Date(input.now).toISOString();
+    const merged = mergeNewsItems(cached?.items ?? [], items, seenAt);
     const snapshot: FeedSnapshot = {
       params: input.query,
-      fetchedAt: new Date(input.now).toISOString(),
-      items,
+      fetchedAt: seenAt,
+      items: merged,
     };
     await writeSnapshot(input.kv, hash, snapshot);
+    const stored = await readSnapshot(input.kv, hash);
     console.log(JSON.stringify({
       message: "brave_fetch",
       hash,
@@ -90,11 +94,24 @@ export async function getOrRefreshFeed(input: {
       searchLang: input.query.searchLang,
       country: input.query.country,
       freshness: input.query.freshness,
-      count: items.length,
+      fetched: items.length,
+      cached: stored?.items.length ?? 0,
     }));
+    if (!stored) {
+      return {
+        snapshot: null,
+        fromCache: false,
+        fetchedNow: true,
+        stale: false,
+        rateLimited: false,
+        missingKey: false,
+        nextRefreshAt: input.now + BRAVE_INTERVAL_MS,
+        error: "缓存写入后无法读取",
+      };
+    }
     return {
-      snapshot,
-      fromCache: false,
+      snapshot: stored,
+      fromCache: true,
       fetchedNow: true,
       stale: false,
       rateLimited: false,

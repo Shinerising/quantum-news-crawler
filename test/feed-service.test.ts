@@ -132,4 +132,38 @@ describe("getOrRefreshFeed", () => {
     expect(scheduled.fetchedNow).toBe(true);
     expect(scheduled.snapshot?.params.q).toBe("photonics");
   });
+
+  it("merges a later Brave page into the existing snapshot", async () => {
+    const kv = createMemoryKv();
+    const pages = [
+      [{ title: "Same", url: "https://news.example/same?utm_source=a", description: "first", page_age: "2026-12-02T00:00:00Z" }],
+      [
+        { title: "Same updated", url: "https://news.example/same/", description: "second", page_age: "2026-12-03T00:00:00Z" },
+        { title: "New", url: "https://news.example/new", description: "new", page_age: "2026-12-04T00:00:00Z" },
+      ],
+    ];
+    let calls = 0;
+    const fetchImpl: typeof fetch = async () => {
+      const results = pages[calls] ?? [];
+      calls += 1;
+      return new Response(JSON.stringify({ results }));
+    };
+
+    const first = await getOrRefreshFeed({ kv, apiKey: "key", query, now, fetchImpl });
+    const second = await getOrRefreshFeed({
+      kv,
+      apiKey: "key",
+      query,
+      now: now + BRAVE_INTERVAL_MS,
+      fetchImpl,
+    });
+
+    expect(calls).toBe(2);
+    expect(second.snapshot?.items.map((entry) => entry.title)).toEqual(["New", "Same updated"]);
+    const same = second.snapshot?.items.find((entry) => entry.title === "Same updated");
+    expect(same?.firstSeenAt).toBe(first.snapshot?.items[0]?.firstSeenAt);
+    expect(same?.summary).toBe("second");
+    expect(second.fromCache).toBe(true);
+    expect(second.fetchedNow).toBe(true);
+  });
 });

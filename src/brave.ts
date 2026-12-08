@@ -1,3 +1,4 @@
+import { resolveImageUrl } from "./image-url";
 import type { FeedQuery, NewsItem } from "./types";
 
 const NEWS_ENDPOINT = "https://api.search.brave.com/res/v1/news/search";
@@ -105,7 +106,7 @@ function toNewsItem(value: unknown): NewsItem | null {
   if (!title || !isHttpUrl(url)) return null;
 
   const summary = buildSummary(result.description, result.extra_snippets);
-  const thumbnail = firstHttpUrl(result.thumbnail?.src, result.thumbnail?.original);
+  const thumbnail = firstImageUrl(result.thumbnail?.src, result.thumbnail?.original);
   const publishedAt = firstDate(result.page_age, result.page_fetched);
   const source = firstText(result.profile?.name, result.meta_url?.hostname);
 
@@ -133,13 +134,18 @@ function buildSummary(description: unknown, extraSnippets: unknown): string {
   return parts.join("\n\n");
 }
 
-function firstHttpUrl(...values: unknown[]): string | null {
+function firstImageUrl(...values: unknown[]): string | null {
+  const candidates: string[] = [];
   for (const value of values) {
     if (typeof value !== "string") continue;
     const trimmed = value.trim();
-    if (isHttpUrl(trimmed)) return trimmed;
+    if (isHttpUrl(trimmed)) candidates.push(trimmed);
   }
-  return null;
+  for (const candidate of candidates) {
+    const resolved = resolveImageUrl(candidate);
+    if (resolved !== candidate && isHttpUrl(resolved)) return resolved;
+  }
+  return candidates[0] ?? null;
 }
 
 function firstDate(...values: unknown[]): string | null {

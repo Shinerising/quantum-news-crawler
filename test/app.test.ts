@@ -56,6 +56,39 @@ describe("worker routes", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it("applies sort and count without another Brave call", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({
+      results: [
+        { title: "Later", url: "https://news.example/later", description: "later", page_age: "2026-12-08T00:00:00Z" },
+        { title: "Earlier", url: "https://news.example/earlier", description: "earlier", page_age: "2026-12-01T00:00:00Z" },
+      ],
+    })));
+    vi.stubGlobal("fetch", fetchImpl);
+    const env = testBindings(createMemoryKv());
+    const ctx = testContext();
+
+    const fetched = await worker.fetch(new Request("http://127.0.0.1/feed.xml"), env, ctx);
+    const viewed = await worker.fetch(
+      new Request("http://127.0.0.1/feed.xml?sort=oldest&count=1"),
+      env,
+      ctx,
+    );
+    const fetchedXml = await fetched.text();
+    const xml = await viewed.text();
+
+    expect(fetched.headers.get("x-feed-cache")).toBe("miss");
+    expect(fetched.headers.get("x-feed-sort")).toBe("newest");
+    expect(fetched.headers.get("x-feed-count")).toBe("2");
+    expect(fetchedXml.indexOf("<title>Later</title>")).toBeLessThan(fetchedXml.indexOf("<title>Earlier</title>"));
+    expect(viewed.status).toBe(200);
+    expect(viewed.headers.get("x-feed-cache")).toBe("hit");
+    expect(viewed.headers.get("x-feed-sort")).toBe("oldest");
+    expect(viewed.headers.get("x-feed-count")).toBe("1");
+    expect(xml).toContain("<title>Earlier</title>");
+    expect(xml).not.toContain("<title>Later</title>");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects an unknown language before calling Brave", async () => {
     const fetchImpl = vi.fn();
     vi.stubGlobal("fetch", fetchImpl);

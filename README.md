@@ -26,23 +26,25 @@ npm run dev
 
 ## 查询参数
 
-不带参数时使用 `wrangler.jsonc` 里的默认值：关键词为量子科技、量子计算、量子加密等中文词的 `OR` 组合，搜索语言 `zh-hans`，界面语言 `zh-CN`，地区 `CN`，新鲜度 `pw`（7 天），20 条。
+不带参数时使用 `wrangler.jsonc` 里的默认值：关键词为量子科技、量子计算、量子加密等中文词的 `OR` 组合，搜索语言 `zh-hans`，界面语言 `zh-CN`，地区 `CN`，新鲜度 `pw`（7 天）。RSS 从 KV 读出，默认按发布时间从新到旧，输出 20 条。
 
 | 参数 | 别名 | 说明 |
 | --- | --- | --- |
-| `q` | `query`、`keywords` | 关键词，最长 400 字符、50 个词 |
+| `q` | `query`、`keywords` | 关键词，最长 400 字符、50 个词。会切换缓存 |
 | `search_lang` | `lang` | Brave 搜索语言，如 `en`、`zh-hans` |
 | `ui_lang` | | 界面语言，如 `en-US`、`zh-CN` |
 | `country` | | 国家代码，或 `ALL` |
 | `freshness` | | `pd`、`pw`、`pm`、`py`，或 `YYYY-MM-DDtoYYYY-MM-DD` |
-| `count` | | 1 到 50 |
 | `safesearch` | | `off`、`moderate`、`strict` |
+| `sort` | `order` | `newest`（默认）、`oldest`、`relevance`。只影响输出顺序 |
+| `count` | `limit` | RSS 输出条数，1 到 100，默认 20。只影响输出条数 |
 
 ```text
-/feed.xml?q=量子计算&lang=zh-hans&ui_lang=zh-CN&country=CN&freshness=pd&count=10
+/feed.xml?sort=newest&count=10
+/feed.xml?q=量子计算&lang=zh-hans&ui_lang=zh-CN&country=CN&freshness=pd
 ```
 
-不同参数组合会各自缓存。12 小时窗口内只有第一次真正缺缓存或过期的组合会打到 Brave，其余组合若已有缓存就继续返回旧结果，若还没有缓存则返回 `503` 和 `Retry-After`。
+Brave 的检索结果会先去重并写入 KV，RSS 再从这份缓存生成。`sort` 和 `count` 只决定怎么读缓存，不会单独触发 Brave。关键词、语言、地区、新鲜度和安全搜索会各自缓存。同一链接只保留一条；单个缓存超过 200 条时删除最旧的条目。12 小时窗口内只有第一次真正缺缓存或过期的组合会打到 Brave，其余组合若已有缓存就继续返回旧结果，若还没有缓存则返回 `503` 和 `Retry-After`。
 
 RSS 包含标题、链接、摘要、`pubDate`，以及 `media:thumbnail` / `media:content`。摘要里也会放一张缩略图，方便只渲染描述的阅读器。
 

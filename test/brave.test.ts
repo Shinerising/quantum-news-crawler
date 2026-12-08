@@ -59,6 +59,21 @@ describe("searchBraveNews", () => {
     ]);
   });
 
+  it("stores the original image behind a Brave thumbnail proxy", async () => {
+    const items = await searchBraveNews("secret-key", query, async () => new Response(JSON.stringify({
+      results: [{
+        title: "Quantum leap",
+        url: "https://news.example/story",
+        thumbnail: {
+          src: "https://imgs.search.brave.com/sqnV2c63pTF9TouiWqTdobtHWuZQGnRj2awDhvPuYjI/rs:fit:200:200:1:0/g:ce/aHR0cHM6Ly9uLnNp/bmFpbWcuY24vc3Bp/ZGVyMjAyNjEyMDcv/MTk5L3cxMDgwaDcx/OS8yMDI2MTIwNy84/MWQxLWNlOGQ2Mzk0/YmI4YzgyOTZmMDIx/NmMwMTg2NzFmZGIy/LmpwZw",
+        },
+      }],
+    })));
+    expect(items[0]?.thumbnail).toBe(
+      "https://n.sinaimg.cn/spider20261207/199/w1080h719/20261207/81d1-ce8d6394bb8c8296f0216c018671fdb2.jpg",
+    );
+  });
+
   it("reports Brave error codes without the response body", async () => {
     await expect(searchBraveNews("secret-key", query, async () => {
       return new Response(JSON.stringify({

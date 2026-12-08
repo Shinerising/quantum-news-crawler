@@ -1,8 +1,10 @@
 import { Hono, type Context } from "hono";
 import { getOrRefreshFeed, refreshScheduledFeed, type FeedResult } from "./feed-service";
 import { BRAVE_INTERVAL_MS } from "./limits";
+import { applyFeedView } from "./news-cache";
 import { defaultsFromEnv, parseFeedQuery } from "./query";
 import { renderRss } from "./rss";
+import type { FeedView } from "./types";
 import { kvFromBinding } from "./store";
 
 type AppContext = Context<{ Bindings: CloudflareBindings }>;
@@ -26,14 +28,15 @@ app.get("/", (c) => {
     name: "quantum-news-crawler",
     feed: "/feed.xml",
     health: "/health",
-    limit: "全站每 12 小时最多请求 1 次 Brave News Search，结果按查询条件缓存在 KV。",
+    limit: "全站每 12 小时最多请求 1 次 Brave News Search。检索结果先写入 KV，RSS 再从 KV 读出，默认按时间从新到旧。",
     parameters: {
-      q: "关键词，也可用 query 或 keywords。默认 quantum computing",
+      q: "关键词，也可用 query 或 keywords。不填则使用 Worker 默认关键词",
       search_lang: "搜索语言，也可用 lang。例如 en、zh-hans",
       ui_lang: "界面语言，例如 en-US、zh-CN",
       country: "国家代码或 ALL",
       freshness: "pd、pw、pm、py，或 YYYY-MM-DDtoYYYY-MM-DD",
-      count: "1 到 50",
+      count: "RSS 输出条数，也可用 limit。1 到 100，默认与 DEFAULT_COUNT 相同",
+      sort: "newest、oldest、relevance，也可用 order。默认 newest",
       safesearch: "off、moderate、strict",
     },
   });
@@ -64,10 +67,10 @@ async function serveFeed(c: AppContext): Promise<Response> {
     query: parsed.query,
     now,
   });
-  return feedResponse(c, result, requestUrl.toString(), now);
+  return feedResponse(c, result, parsed.view, requestUrl.toString(), now);
 }
 
-function feedResponse(c: AppContext, result: FeedResult, selfUrl: string, now: number): Response {
+function feedResponse(c: AppContext, result: FeedResult, view: FeedView, selfUrl: string, now: number): Response {
   if (!result.snapshot) {
     const retrySeconds = retryAfterSeconds(result.nextRefreshAt, now);
     if (result.missingKey || result.rateLimited) {
@@ -82,12 +85,15 @@ function feedResponse(c: AppContext, result: FeedResult, selfUrl: string, now: n
     return c.text(result.error ?? "暂时无法获取新闻", 502, { "Cache-Control": "no-store" });
   }
 
-  return c.body(renderRss(result.snapshot, selfUrl, { stale: result.stale }), 200, {
+  const viewed = applyFeedView(result.snapshot.items, view);
+  return c.body(renderRss({ ...result.snapshot, items: viewed }, selfUrl, { stale: result.stale }), 200, {
     "Content-Type": "application/rss+xml; charset=utf-8",
     "Cache-Control": "public, max-age=600",
     "X-Feed-Fetched-At": result.snapshot.fetchedAt,
     "X-Feed-Cache": result.fetchedNow ? "miss" : "hit",
     "X-Feed-Stale": result.stale ? "1" : "0",
+    "X-Feed-Count": String(viewed.length),
+    "X-Feed-Sort": view.sort,
   });
 }
 

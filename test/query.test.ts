@@ -25,6 +25,7 @@ describe("parseFeedQuery", () => {
         count: 20,
         freshness: "pw",
       },
+      view: { sort: "newest", count: 20 },
     });
   });
 
@@ -41,8 +42,25 @@ describe("parseFeedQuery", () => {
       uiLang: "zh-CN",
       country: "CN",
       freshness: "pd",
-      count: 10,
+      count: 20,
     });
+    expect(parsed.view).toEqual({ sort: "newest", count: 10 });
+  });
+
+  it("treats sort and count as a view and keeps the Brave query count", () => {
+    const parsed = parseFeedQuery(new URLSearchParams("sort=newest&limit=3"), defaults);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.query.count).toBe(20);
+    expect(parsed.view).toEqual({ sort: "newest", count: 3 });
+  });
+
+  it("rejects an unknown sort and conflicting display counts", () => {
+    const parsed = parseFeedQuery(new URLSearchParams("order=popular&count=5&limit=6"), defaults);
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.errors.join("\n")).toContain("sort");
+    expect(parsed.errors.join("\n")).toContain("条数");
   });
 
   it("rejects conflicting aliases and unsupported values", () => {
