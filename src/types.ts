@@ -1,0 +1,25 @@
+export interface FeedQuery {
+  q: string;
+  searchLang: string;
+  uiLang: string;
+  country: string;
+  safesearch: "off" | "moderate" | "strict";
+  count: number;
+  freshness: string;
+}
+
+export interface NewsItem {
+  title: string;
+  url: string;
+  summary: string;
+  thumbnail: string | null;
+  publishedAt: string | null;
+  source: string | null;
+  breaking: boolean;
+}
+
+export interface FeedSnapshot {
+  params: FeedQuery;
+  fetchedAt: string;
+  items: NewsItem[];
+}

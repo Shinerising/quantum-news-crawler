@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "quantum-news-crawler",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "dbec6575aff0f296b38c14e447eb055a",
+  "minify": true,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  // 00:00 and 12:00 UTC. KV still enforces the real 12-hour Brave quota,
+  // so an overlapping request cannot start a second search.
+  "triggers": {
+    "crons": ["0 */12 * * *"]
+  },
+  "vars": {
+    "DEFAULT_QUERY": "量子科技 OR 量子计算 OR 量子计算机 OR 量子加密 OR 量子密码 OR 量子通信 OR 量子密钥 OR 量子芯片",
+    "DEFAULT_SEARCH_LANG": "zh-hans",
+    "DEFAULT_UI_LANG": "zh-CN",
+    "DEFAULT_COUNTRY": "CN",
+    "DEFAULT_FRESHNESS": "pw",
+    "DEFAULT_COUNT": "20",
+    "DEFAULT_SAFESEARCH": "strict"
+  },
+  "secrets": {
+    "required": ["BRAVE_API_KEY"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "NEWS_CACHE",
+      "id": "42e2d1fac1934d6684f9e6bff2282bc2"
+    }
+  ]
+}

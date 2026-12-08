@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { getOrRefreshFeed, refreshScheduledFeed } from "../src/feed-service";
+import { BRAVE_INTERVAL_MS, LAST_FETCH_KEY } from "../src/limits";
+import type { FeedQuery } from "../src/types";
+import { createMemoryKv } from "./helpers";
+
+const query: FeedQuery = {
+  q: "quantum computing",
+  searchLang: "en",
+  uiLang: "en-US",
+  country: "ALL",
+  safesearch: "strict",
+  count: 20,
+  freshness: "pw",
+};
+
+const other: FeedQuery = { ...query, q: "photonics" };
+const now = 1_700_000_000_000;
+
+function jsonResponse(): Response {
+  return new Response(JSON.stringify({
+    results: [
+      {
+        title: "Quantum leap",
+        url: "https://news.example/story",
+        description: "A summary",
+        page_age: "2026-12-07T00:00:00Z",
+        thumbnail: { src: "https://img.example/t.jpg" },
+        meta_url: { hostname: "news.example" },
+      },
+    ],
+  }));
+}
+
+describe("getOrRefreshFeed", () => {
+  it("calls Brave once per 12 hours and serves the cached feed after that", async () => {
+    const kv = createMemoryKv();
+    let calls = 0;
+    const fetchImpl: typeof fetch = async () => {
+      calls += 1;
+      return jsonResponse();
+    };
+
+    const first = await getOrRefreshFeed({ kv, apiKey: "key", query, now, fetchImpl });
+    const second = await getOrRefreshFeed({ kv, apiKey: "key", query, now: now + 60_000, fetchImpl });
+    const blocked = await getOrRefreshFeed({ kv, apiKey: "key", query: other, now: now + 120_000, fetchImpl });
+    const refreshed = await getOrRefreshFeed({
+      kv,
+      apiKey: "key",
+      query,
+      now: now + BRAVE_INTERVAL_MS,
+      fetchImpl,
+    });
+
+    expect(calls).toBe(2);
+    expect(first.fetchedNow).toBe(true);
+    expect(first.snapshot?.items[0]?.title).toBe("Quantum leap");
+    expect(first.snapshot?.items[0]?.thumbnail).toBe("https://img.example/t.jpg");
+    expect(second.fromCache).toBe(true);
+    expect(second.fetchedNow).toBe(false);
+    expect(blocked.rateLimited).toBe(true);
+    expect(blocked.snapshot).toBeNull();
+    expect(refreshed.fetchedNow).toBe(true);
+  });
+
+  it("keeps the slot after an upstream failure and does not retry inside the window", async () => {
+    const kv = createMemoryKv();
+    let calls = 0;
+    const fetchImpl: typeof fetch = async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ error: { code: "RATE_LIMITED" } }), { status: 429 });
+    };
+
+    const failed = await getOrRefreshFeed({ kv, apiKey: "key", query, now, fetchImpl });
+    const retry = await getOrRefreshFeed({ kv, apiKey: "key", query, now: now + 1_000, fetchImpl });
+
+    expect(calls).toBe(1);
+    expect(failed.error).toContain("RATE_LIMITED");
+    expect(failed.snapshot).toBeNull();
+    expect(retry.rateLimited).toBe(true);
+    expect(await kv.get(LAST_FETCH_KEY)).toBe(String(now));
+  });
+
+  it("does not call Brave when the API key is missing", async () => {
+    const kv = createMemoryKv();
+    let calls = 0;
+    const result = await getOrRefreshFeed({
+      kv,
+      apiKey: "",
+      query,
+      now,
+      fetchImpl: async () => {
+        calls += 1;
+        return jsonResponse();
+      },
+    });
+    expect(result.missingKey).toBe(true);
+    expect(calls).toBe(0);
+    expect(await kv.get(LAST_FETCH_KEY)).toBeNull();
+  });
+
+  it("refreshes the most recently requested subscription from cron", async () => {
+    const kv = createMemoryKv();
+    const seen: string[] = [];
+    await getOrRefreshFeed({
+      kv,
+      apiKey: "key",
+      query,
+      now,
+      fetchImpl: async () => jsonResponse(),
+    });
+    await getOrRefreshFeed({
+      kv,
+      apiKey: "key",
+      query: other,
+      now: now + 1_000,
+      fetchImpl: async () => jsonResponse(),
+    });
+
+    const scheduled = await refreshScheduledFeed({
+      kv,
+      apiKey: "key",
+      fallback: query,
+      now: now + BRAVE_INTERVAL_MS,
+      fetchImpl: async (input) => {
+        seen.push(new URL(String(input)).searchParams.get("q") ?? "");
+        return jsonResponse();
+      },
+    });
+
+    expect(seen).toEqual(["photonics"]);
+    expect(scheduled.fetchedNow).toBe(true);
+    expect(scheduled.snapshot?.params.q).toBe("photonics");
+  });
+});
