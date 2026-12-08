@@ -45,9 +45,9 @@
     "DEFAULT_COUNT": "20",
     "DEFAULT_SAFESEARCH": "strict"
   },
-  "secrets": {
-    "required": ["BRAVE_API_KEY"]
-  },
+  // BRAVE_API_KEY is added in the dashboard after the first Workers Builds
+  // deploy. secrets.required fails that deploy: the Worker does not exist yet,
+  // so the secret cannot be created beforehand. Later deploys keep the secret.
   "kv_namespaces": [
     {
       "binding": "NEWS_CACHE",

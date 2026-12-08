@@ -50,14 +50,13 @@ RSS 包含标题、链接、摘要、`pubDate`，以及 `media:thumbnail` / `med
 
 ## 部署
 
-KV namespace `quantum-news-crawler` 已经绑定到 `NEWS_CACHE`。生产密钥不要写进仓库：
+KV namespace `quantum-news-crawler` 已经绑定到 `NEWS_CACHE`。生产密钥不要写进仓库。
 
-```bash
-npx wrangler secret put BRAVE_API_KEY
-npm run deploy
-```
+用 Cloudflare Workers Builds 连接这个仓库，监听分支 `master`。构建命令用 `npm install`，部署命令用 `npm run deploy`，这样会用上 `package.json` 里固定的 wrangler 4.171.1。
 
-在 Cloudflare Workers Builds 里连接这个仓库即可自动部署。构建命令用 `npm install`，部署命令用 `npm run deploy`。`BRAVE_API_KEY` 仍需要先在该 Worker 上设置好。
+第一次部署时 Worker 还不存在。部署成功后，到该 Worker 的 Settings → Variables and Secrets 添加运行时密钥 `BRAVE_API_KEY`。之后的自动部署会保留这把密钥。Builds 里的构建变量只在构建过程中可见，写在那里不会成为 Worker 的运行时密钥。
+
+密钥加上之前，`/feed.xml` 返回 503，不会请求 Brave。
 
 ## 检查
 
