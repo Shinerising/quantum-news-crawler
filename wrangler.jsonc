@@ -37,7 +37,7 @@
     }
   ],
   "vars": {
-    "DEFAULT_QUERY": "量子科技 OR 量子计算 OR 量子计算机 OR 量子加密 OR 量子密码 OR 量子通信 OR 量子密钥 OR 量子芯片",
+    "DEFAULT_QUERY": "量子科技 OR 量子计算 OR 量子计算机 OR 量子加密 OR 量子密码 OR 量子通信 OR 量子密钥 OR 量子芯片 OR 量子探测 OR 量子测量 OR 量子安全 OR 量智融合",
     "DEFAULT_SEARCH_LANG": "zh-hans",
     "DEFAULT_UI_LANG": "zh-CN",
     "DEFAULT_COUNTRY": "CN",
