@@ -17,7 +17,7 @@ describe("worker routes", () => {
     );
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
-      feed: "/feed.xml",
+      feed: "/feed",
       limit: expect.stringContaining("12 小时"),
     });
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -39,6 +39,7 @@ describe("worker routes", () => {
     const ctx = testContext();
 
     const feed = await worker.fetch(new Request("http://127.0.0.1/feed.xml"), env, ctx);
+    const alias = await worker.fetch(new Request("https://quantum-news.qubitlab.cc/feed"), env, ctx);
     const cached = await worker.fetch(new Request("http://127.0.0.1/rss"), env, ctx);
     const blocked = await worker.fetch(new Request("http://127.0.0.1/rss.xml?q=photonics"), env, ctx);
     const xml = await feed.text();
@@ -49,6 +50,10 @@ describe("worker routes", () => {
     expect(xml).toContain("<title>Quantum leap</title>");
     expect(xml).toContain(`<media:thumbnail url="https://img.example/t.jpg"/>`);
     expect(xml).toContain("A summary");
+    expect(alias.status).toBe(200);
+    expect(alias.headers.get("content-type")).toContain("application/rss+xml");
+    expect(alias.headers.get("x-feed-cache")).toBe("hit");
+    expect(await alias.text()).toContain("<title>Quantum leap</title>");
     expect(cached.status).toBe(200);
     expect(cached.headers.get("x-feed-cache")).toBe("hit");
     expect(blocked.status).toBe(503);

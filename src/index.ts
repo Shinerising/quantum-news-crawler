@@ -27,7 +27,7 @@ app.use("*", async (c, next) => {
 app.get("/", (c) => {
   return c.json({
     name: "quantum-news-crawler",
-    feed: "/feed.xml",
+    feed: "/feed",
     health: "/health",
     limit: "全站任意 24 小时最多请求 2 次 Brave News Search，且两次至少间隔 12 小时。检索结果先写入 KV；刚刷新的响应使用这份结果，之后的请求从 KV 读取。默认按时间从新到旧。",
     parameters: {
@@ -44,10 +44,11 @@ app.get("/", (c) => {
 });
 
 app.get("/health", (c) => c.json({ ok: true }));
+app.get("/feed", serveFeed);
 app.get("/feed.xml", serveFeed);
 app.get("/rss", serveFeed);
 app.get("/rss.xml", serveFeed);
-app.notFound((c) => c.text("未找到。可用路径：/、/health、/feed.xml", 404));
+app.notFound((c) => c.text("未找到。可用路径：/、/health、/feed、/feed.xml", 404));
 app.onError((error, c) => {
   console.error(JSON.stringify({
     message: "unhandled_error",

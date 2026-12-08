@@ -19,6 +19,8 @@ npm run dev
 
 订阅地址：
 
+- https://quantum-news.qubitlab.cc/feed
+- http://127.0.0.1:8787/feed
 - http://127.0.0.1:8787/feed.xml
 - http://127.0.0.1:8787/rss
 
