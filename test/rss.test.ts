@@ -34,7 +34,7 @@ describe("renderRss", () => {
     expect(xml).toContain(`xmlns:media="http://search.yahoo.com/mrss/"`);
     expect(xml).toContain("<title>国光量子 · 量子产业新闻聚合</title>");
     expect(xml).toContain("<link>https://www.ggquanta.com/</link>");
-    expect(xml).toContain("国光量子 AI 研究小组维护的量子产业新闻聚合");
+    expect(xml).toContain("国光量子 AI 研究小组整理的量子产业新闻。圈里最近发生的事，集中放在这里。");
     expect(xml).toContain("<copyright>版权所有 © 2026 北京中科国光量子科技有限公司。");
     expect(xml).toContain("<dc:creator>AI 研究小组</dc:creator>");
     expect(xml).toContain("<atom:name>AI 研究小组</atom:name>");
