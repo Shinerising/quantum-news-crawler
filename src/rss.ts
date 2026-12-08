@@ -1,13 +1,15 @@
 import { resolveImageUrl } from "./image-url";
 import type { FeedSnapshot, NewsItem } from "./types";
 
+const CHANNEL_TITLE = "国光量子 · 量子产业新闻聚合";
+const CHANNEL_AUTHOR = "AI 研究小组";
+
 export function renderRss(
   snapshot: FeedSnapshot,
   selfUrl: string,
   options: { stale?: boolean } = {},
 ): string {
   const { params, fetchedAt, items } = snapshot;
-  const title = `量子新闻：${params.q}`;
   const description = [
     `Brave News Search 的「${params.q}」结果。`,
     `语言 ${params.searchLang}，界面 ${params.uiLang}，地区 ${params.country}，新鲜度 ${params.freshness}。`,
@@ -17,11 +19,13 @@ export function renderRss(
 
   const rows = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">`,
+    `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">`,
     `<channel>`,
-    element("title", title),
+    element("title", CHANNEL_TITLE),
     element("link", selfUrl),
     element("description", description),
+    element("dc:creator", CHANNEL_AUTHOR),
+    `<atom:author><atom:name>${xmlEscape(CHANNEL_AUTHOR)}</atom:name></atom:author>`,
     element("language", params.searchLang),
     element("lastBuildDate", toRfc822(fetchedAt)),
     element("ttl", "720"),

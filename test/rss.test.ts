@@ -32,7 +32,10 @@ describe("renderRss", () => {
 
     expect(xml.startsWith(`<?xml version="1.0" encoding="UTF-8"?>`)).toBe(true);
     expect(xml).toContain(`xmlns:media="http://search.yahoo.com/mrss/"`);
-    expect(xml).toContain("<title>量子新闻：A &amp; B</title>");
+    expect(xml).toContain("<title>国光量子 · 量子产业新闻聚合</title>");
+    expect(xml).toContain("<dc:creator>AI 研究小组</dc:creator>");
+    expect(xml).toContain("<atom:name>AI 研究小组</atom:name>");
+    expect(xml).not.toContain("量子新闻：");
     expect(xml).toContain(`<atom:link href="https://feed.example/feed.xml?q=A&amp;b=2"`);
     expect(xml).toContain("<ttl>720</ttl>");
     expect(xml).toContain("本次返回的是更早的缓存");
