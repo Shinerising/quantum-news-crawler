@@ -3,27 +3,21 @@ import type { FeedSnapshot, NewsItem } from "./types";
 
 const CHANNEL_TITLE = "国光量子 · 量子产业新闻聚合";
 const CHANNEL_AUTHOR = "AI 研究小组";
+const CHANNEL_LINK = "https://www.ggquanta.com/";
+const CHANNEL_DESCRIPTION = "国光量子 AI 研究小组维护的量子产业新闻聚合。收录量子计算、量子通信、量子安全、量子测量、量子探测与量智融合等领域的公开报道，跟踪技术进展、产品落地、产业合作与政策动态。每条新闻保留原标题、摘要与出处，详情以原始报道为准。";
+const CHANNEL_COPYRIGHT = "版权所有 © 2026 北京中科国光量子科技有限公司。本新闻源的编排归国光量子所有。所收录新闻的标题、摘要、图片及其他内容版权归原作者与原始出处所有，本源仅作索引，不代表认可原文立场。未经权利人许可，不得将本源或其中条目用于商业转载。";
 
-export function renderRss(
-  snapshot: FeedSnapshot,
-  selfUrl: string,
-  options: { stale?: boolean } = {},
-): string {
+export function renderRss(snapshot: FeedSnapshot, selfUrl: string): string {
   const { params, fetchedAt, items } = snapshot;
-  const description = [
-    `Brave News Search 的「${params.q}」结果。`,
-    `语言 ${params.searchLang}，界面 ${params.uiLang}，地区 ${params.country}，新鲜度 ${params.freshness}。`,
-    `缓存时间 ${fetchedAt}。全站每 12 小时最多向 Brave 请求 1 次。`,
-    options.stale ? "本次返回的是更早的缓存，本轮没有新的 Brave 请求。" : "",
-  ].join("");
 
   const rows = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">`,
     `<channel>`,
     element("title", CHANNEL_TITLE),
-    element("link", selfUrl),
-    element("description", description),
+    element("link", CHANNEL_LINK),
+    element("description", CHANNEL_DESCRIPTION),
+    element("copyright", CHANNEL_COPYRIGHT),
     element("dc:creator", CHANNEL_AUTHOR),
     `<atom:author><atom:name>${xmlEscape(CHANNEL_AUTHOR)}</atom:name></atom:author>`,
     element("language", params.searchLang),

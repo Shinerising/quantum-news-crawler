@@ -28,17 +28,20 @@ const snapshot: FeedSnapshot = {
 
 describe("renderRss", () => {
   it("emits RSS fields, a thumbnail, and escaped summary HTML", () => {
-    const xml = renderRss(snapshot, "https://feed.example/feed.xml?q=A&b=2", { stale: true });
+    const xml = renderRss(snapshot, "https://feed.example/feed.xml?q=A&b=2");
 
     expect(xml.startsWith(`<?xml version="1.0" encoding="UTF-8"?>`)).toBe(true);
     expect(xml).toContain(`xmlns:media="http://search.yahoo.com/mrss/"`);
     expect(xml).toContain("<title>国光量子 · 量子产业新闻聚合</title>");
+    expect(xml).toContain("<link>https://www.ggquanta.com/</link>");
+    expect(xml).toContain("国光量子 AI 研究小组维护的量子产业新闻聚合");
+    expect(xml).toContain("<copyright>版权所有 © 2026 北京中科国光量子科技有限公司。");
     expect(xml).toContain("<dc:creator>AI 研究小组</dc:creator>");
     expect(xml).toContain("<atom:name>AI 研究小组</atom:name>");
     expect(xml).not.toContain("量子新闻：");
+    expect(xml).not.toContain("Brave");
     expect(xml).toContain(`<atom:link href="https://feed.example/feed.xml?q=A&amp;b=2"`);
     expect(xml).toContain("<ttl>720</ttl>");
-    expect(xml).toContain("本次返回的是更早的缓存");
     expect(xml).toContain("<title>Tom &amp; Jerry &lt;lab&gt;</title>");
     expect(xml).toContain(`<link>https://news.example/a?x=1&amp;y=2</link>`);
     expect(xml).toContain(`<guid isPermaLink="true">https://news.example/a?x=1&amp;y=2</guid>`);

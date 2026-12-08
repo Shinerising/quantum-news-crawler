@@ -90,7 +90,7 @@ function feedResponse(c: AppContext, result: FeedResult, view: FeedView, selfUrl
   }
 
   const viewed = applyFeedView(result.snapshot.items, view);
-  return c.body(renderRss({ ...result.snapshot, items: viewed }, selfUrl, { stale: result.stale }), 200, {
+  return c.body(renderRss({ ...result.snapshot, items: viewed }, selfUrl), 200, {
     "Content-Type": "application/rss+xml; charset=utf-8",
     "Cache-Control": "public, max-age=600",
     "X-Feed-Fetched-At": result.snapshot.fetchedAt,
