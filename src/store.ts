@@ -1,4 +1,4 @@
-import { LAST_FETCH_KEY, readTimestamp, slotStatus } from "./limits";
+import { LAST_FETCH_KEY, readTimestamp } from "./limits";
 import type { FeedQuery, FeedSnapshot } from "./types";
 
 export interface KvStore {
@@ -68,24 +68,6 @@ export async function writeSnapshot(kv: KvStore, hash: string, snapshot: FeedSna
 
 export async function readLastFetch(kv: KvStore): Promise<number | null> {
   return readTimestamp(await kv.get(LAST_FETCH_KEY));
-}
-
-/**
- * Claims the single Brave slot for this worker. KV has no compare-and-swap,
- * so two overlapping refreshes can both pass; cache hits never reach this path.
- * The timestamp is written before the network call so a failed request still
- * consumes the 12-hour window and cannot retry in a loop.
- */
-export async function tryAcquireBraveSlot(
-  kv: KvStore,
-  now: number,
-): Promise<{ ok: true } | { ok: false; nextRefreshAt: number }> {
-  const status = slotStatus(await readLastFetch(kv), now);
-  if (!status.allowed && status.nextRefreshAt !== null) {
-    return { ok: false, nextRefreshAt: status.nextRefreshAt };
-  }
-  await kv.put(LAST_FETCH_KEY, String(now));
-  return { ok: true };
 }
 
 export async function touchRegistration(

@@ -17,11 +17,25 @@
       "head_sampling_rate": 1
     }
   },
-  // 00:00 and 12:00 UTC. KV still enforces the real 12-hour Brave quota,
-  // so an overlapping request cannot start a second search.
+  // 00:00 and 12:00 UTC. BraveQuota serializes the real quota:
+  // at most 2 calls in any 24 hours, and at least 12 hours between calls.
   "triggers": {
     "crons": ["0 */12 * * *"]
   },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BRAVE_QUOTA",
+        "class_name": "BraveQuota"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1-brave-quota",
+      "new_sqlite_classes": ["BraveQuota"]
+    }
+  ],
   "vars": {
     "DEFAULT_QUERY": "量子科技 OR 量子计算 OR 量子计算机 OR 量子加密 OR 量子密码 OR 量子通信 OR 量子密钥 OR 量子芯片",
     "DEFAULT_SEARCH_LANG": "zh-hans",

@@ -2,10 +2,11 @@ import { Hono, type Context } from "hono";
 import { getOrRefreshFeed, refreshScheduledFeed, type FeedResult } from "./feed-service";
 import { BRAVE_INTERVAL_MS } from "./limits";
 import { applyFeedView } from "./news-cache";
+import { BraveQuota, claimFromBinding } from "./quota";
 import { defaultsFromEnv, parseFeedQuery } from "./query";
 import { renderRss } from "./rss";
 import type { FeedView } from "./types";
-import { kvFromBinding } from "./store";
+import { kvFromBinding, type KvStore } from "./store";
 
 type AppContext = Context<{ Bindings: CloudflareBindings }>;
 
@@ -28,7 +29,7 @@ app.get("/", (c) => {
     name: "quantum-news-crawler",
     feed: "/feed.xml",
     health: "/health",
-    limit: "全站每 12 小时最多请求 1 次 Brave News Search。检索结果先写入 KV，RSS 再从 KV 读出，默认按时间从新到旧。",
+    limit: "全站任意 24 小时最多请求 2 次 Brave News Search，且两次至少间隔 12 小时。检索结果先写入 KV；刚刷新的响应使用这份结果，之后的请求从 KV 读取。默认按时间从新到旧。",
     parameters: {
       q: "关键词，也可用 query 或 keywords。不填则使用 Worker 默认关键词",
       search_lang: "搜索语言，也可用 lang。例如 en、zh-hans",
@@ -61,8 +62,10 @@ async function serveFeed(c: AppContext): Promise<Response> {
   if (!parsed.ok) return c.text(parsed.errors.join("\n"), 400);
 
   const now = Date.now();
+  const kv = kvFromBinding(c.env.NEWS_CACHE);
   const result = await getOrRefreshFeed({
-    kv: kvFromBinding(c.env.NEWS_CACHE),
+    kv,
+    slot: braveSlot(c.env, kv),
     apiKey: c.env.BRAVE_API_KEY || "",
     query: parsed.query,
     now,
@@ -76,7 +79,7 @@ function feedResponse(c: AppContext, result: FeedResult, view: FeedView, selfUrl
     if (result.missingKey || result.rateLimited) {
       const message = result.missingKey
         ? "未配置 BRAVE_API_KEY"
-        : `Brave Search 每 12 小时最多请求 1 次，请在 ${retrySeconds} 秒后重试。`;
+        : `Brave Search 任意 24 小时最多请求 2 次，且两次至少间隔 12 小时。请在 ${retrySeconds} 秒后重试。`;
       return c.text(message, 503, {
         "Cache-Control": "no-store",
         "Retry-After": String(retrySeconds),
@@ -102,6 +105,14 @@ function retryAfterSeconds(nextRefreshAt: number | null, now: number): number {
   return Math.max(1, Math.ceil((target - now) / 1000));
 }
 
+export { BraveQuota };
+
+function braveSlot(env: CloudflareBindings, kv: KvStore) {
+  return {
+    claim: (now: number) => claimFromBinding(env.BRAVE_QUOTA, kv, now),
+  };
+}
+
 export default {
   fetch(request, env, ctx) {
     return app.fetch(request, env, ctx);
@@ -125,8 +136,10 @@ async function runScheduled(env: CloudflareBindings): Promise<void> {
       console.error(JSON.stringify({ message: "scheduled_invalid_defaults", errors: parsed.errors }));
       return;
     }
+    const kv = kvFromBinding(env.NEWS_CACHE);
     await refreshScheduledFeed({
-      kv: kvFromBinding(env.NEWS_CACHE),
+      kv,
+      slot: braveSlot(env, kv),
       apiKey: env.BRAVE_API_KEY || "",
       fallback: parsed.query,
       now: Date.now(),

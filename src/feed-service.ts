@@ -1,12 +1,12 @@
 import { BraveSearchError, searchBraveNews } from "./brave";
-import { BRAVE_INTERVAL_MS } from "./limits";
+import { BRAVE_INTERVAL_MS, LAST_FETCH_KEY } from "./limits";
 import { mergeNewsItems } from "./news-cache";
+import type { BraveSlot } from "./quota";
 import {
   hashFeedQuery,
   readMostRecentQuery,
   readSnapshot,
   touchRegistration,
-  tryAcquireBraveSlot,
   writeSnapshot,
   type KvStore,
 } from "./store";
@@ -25,18 +25,19 @@ export interface FeedResult {
 
 export async function getOrRefreshFeed(input: {
   kv: KvStore;
+  slot: BraveSlot;
   apiKey: string;
   query: FeedQuery;
   now: number;
   fetchImpl?: typeof fetch;
 }): Promise<FeedResult> {
   const hash = await hashFeedQuery(input.query);
-  await touchRegistration(input.kv, input.query, hash, input.now);
   const cached = await readSnapshot(input.kv, hash);
   const fetchedAtMs = cached ? Date.parse(cached.fetchedAt) : Number.NaN;
   const fresh = cached !== null && Number.isFinite(fetchedAtMs) && input.now - fetchedAtMs < BRAVE_INTERVAL_MS;
 
   if (fresh && cached) {
+    await rememberServed(input, hash);
     return {
       snapshot: cached,
       fromCache: true,
@@ -50,6 +51,7 @@ export async function getOrRefreshFeed(input: {
   }
 
   if (!input.apiKey) {
+    if (cached) await rememberServed(input, hash);
     return {
       snapshot: cached,
       fromCache: cached !== null,
@@ -62,8 +64,9 @@ export async function getOrRefreshFeed(input: {
     };
   }
 
-  const slot = await tryAcquireBraveSlot(input.kv, input.now);
+  const slot = await input.slot.claim(input.now);
   if (!slot.ok) {
+    if (cached) await rememberServed(input, hash);
     return {
       snapshot: cached,
       fromCache: cached !== null,
@@ -76,6 +79,7 @@ export async function getOrRefreshFeed(input: {
     };
   }
 
+  await input.kv.put(LAST_FETCH_KEY, String(input.now));
   try {
     const items = await searchBraveNews(input.apiKey, input.query, input.fetchImpl);
     const seenAt = new Date(input.now).toISOString();
@@ -86,7 +90,6 @@ export async function getOrRefreshFeed(input: {
       items: merged,
     };
     await writeSnapshot(input.kv, hash, snapshot);
-    const stored = await readSnapshot(input.kv, hash);
     console.log(JSON.stringify({
       message: "brave_fetch",
       hash,
@@ -95,23 +98,14 @@ export async function getOrRefreshFeed(input: {
       country: input.query.country,
       freshness: input.query.freshness,
       fetched: items.length,
-      cached: stored?.items.length ?? 0,
+      cached: merged.length,
     }));
-    if (!stored) {
-      return {
-        snapshot: null,
-        fromCache: false,
-        fetchedNow: true,
-        stale: false,
-        rateLimited: false,
-        missingKey: false,
-        nextRefreshAt: input.now + BRAVE_INTERVAL_MS,
-        error: "缓存写入后无法读取",
-      };
-    }
+    // KV reads are cached and eventually consistent, so this response uses the
+    // snapshot just written. Later requests read it back from KV.
+    await rememberServed(input, hash);
     return {
-      snapshot: stored,
-      fromCache: true,
+      snapshot,
+      fromCache: false,
       fetchedNow: true,
       stale: false,
       rateLimited: false,
@@ -128,6 +122,7 @@ export async function getOrRefreshFeed(input: {
           ? error.message
           : "Brave News Search 请求失败";
     console.error(JSON.stringify({ message: "brave_fetch_failed", hash, error: message }));
+    if (cached) await rememberServed(input, hash);
     return {
       snapshot: cached,
       fromCache: cached !== null,
@@ -141,8 +136,23 @@ export async function getOrRefreshFeed(input: {
   }
 }
 
+async function rememberServed(
+  input: { kv: KvStore; query: FeedQuery; now: number },
+  hash: string,
+): Promise<void> {
+  try {
+    await touchRegistration(input.kv, input.query, hash, input.now);
+  } catch (error) {
+    console.error(JSON.stringify({
+      message: "registry_touch_failed",
+      error: error instanceof Error ? error.message : String(error),
+    }));
+  }
+}
+
 export async function refreshScheduledFeed(input: {
   kv: KvStore;
+  slot: BraveSlot;
   apiKey: string;
   fallback: FeedQuery;
   now: number;
