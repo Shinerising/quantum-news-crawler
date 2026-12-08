@@ -4,7 +4,7 @@ import type { FeedSnapshot, NewsItem } from "./types";
 const CHANNEL_TITLE = "国光量子 · 量子产业新闻聚合";
 const CHANNEL_AUTHOR = "AI 研究小组";
 const CHANNEL_LINK = "https://www.ggquanta.com/";
-const CHANNEL_DESCRIPTION = "国光量子 AI 研究小组整理的量子产业新闻。圈里最近发生的事，集中放在这里。";
+const CHANNEL_DESCRIPTION = "国光量子 AI 研究小组维护的量子产业新闻聚合。收录量子计算、量子通信、量子安全、量子测量、量子探测与量智融合等领域的公开报道，跟踪技术进展、产品落地、产业合作与政策动态。每条新闻保留原标题、摘要与出处，详情以原始报道为准。";
 const CHANNEL_COPYRIGHT = "版权所有 © 2026 北京中科国光量子科技有限公司。本新闻源的编排归国光量子所有。所收录新闻的标题、摘要、图片及其他内容版权归原作者与原始出处所有，本源仅作索引，不代表认可原文立场。未经权利人许可，不得将本源或其中条目用于商业转载。";
 
 export function renderRss(snapshot: FeedSnapshot, selfUrl: string): string {
